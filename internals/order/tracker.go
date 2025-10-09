@@ -34,6 +34,8 @@ func StartOrderTrack(orderId uint){
 			db.Redis.Set(db.Ctx,red,is,0)
 
 			fmt.Printf("📦 Order %d updated to status: %s\n", orderId, s)
+
+			fmt.Printf("📧 Calling email service for order %d, customer %d, status %s\n", orderId, order.CustomerID, s)
 			go service.SendStatusUpdate(orderId,order.CustomerID,s)
 
 
