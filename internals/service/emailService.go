@@ -18,16 +18,16 @@ func SendStatusUpdate(oderid, userid uint, status string) error {
 		return nil
 	}
 	m := gomail.NewMessage()
-	m.SetHeader("From", os.Getenv("SMTP_FROM"))
+	m.SetHeader("From", os.Getenv("FROM_EMAIL"))
 	m.SetHeader("To", to)
 	m.SetHeader("Subject", fmt.Sprintf("Order #%d Status Update: %s", oderid, status))
 	m.SetBody("text/plain", fmt.Sprintf("Your order status is now: %s", status))
 
 	d := gomail.NewDialer(
-		os.Getenv("SMTP_HOST"),
+		os.Getenv("SMTP_SERVER"),
 		getEnvInt("SMTP_PORT", 587),
-		os.Getenv("SMTP_USER"),
-		os.Getenv("SMTP_PASS"),
+		os.Getenv("SMTP_USERNAME"),
+		os.Getenv("SMTP_PASSWORD"),
 	)
 
 	return d.DialAndSend(m)

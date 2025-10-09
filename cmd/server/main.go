@@ -19,6 +19,7 @@ func main() {
 
 	db.InitPostgres()
 	db.InitRedis()
+	db.SeedAdmin()
 
 	db.DB.AutoMigrate(&models.User{}, &models.Order{})
 
