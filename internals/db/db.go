@@ -18,32 +18,47 @@ var (
 	Ctx   = context.Background()
 )
 
-func InitPostgres() {
-	dsn := fmt.Sprintf("host=localhost user=%s password=%s dbname=%s port=5436 sslmode=disable",
-		os.Getenv("DB_USER"),os.Getenv("DB_PASS"),os.Getenv("DB_NAME"))
-
-		var err error
-		DB,err =gorm.Open(postgres.Open(dsn),&gorm.Config{})
-
-		if err!=nil{
-			log.Fatal("failed to connect to postgress",err)
-		}
-		sqlDb,_:=DB.DB()
-		err=sqlDb.Ping()
-		if err!=nil{
-			log.Fatal("postgres not reachable",err)
-		}
-
-		fmt.Println("connected to postgress ✅")
+func getEnvWithFallback(key, fallback string) string {
+	if value := os.Getenv(key); value != "" {
+		return value
+	}
+	return fallback
 }
 
-func InitRedis(){
-	Redis =redis.NewClient(&redis.Options{
-		Addr: "localhost:6379",
+func InitPostgres() {
+	dbUser := getEnvWithFallback("DB_USER", "admin")
+	dbPass := getEnvWithFallback("DB_PASS", "admin")
+	dbName := getEnvWithFallback("DB_NAME", "deliverydb")
+	dbHost := getEnvWithFallback("DB_HOST", "localhost")
+	dbPort := getEnvWithFallback("DB_PORT", "5436")
+
+	dsn := fmt.Sprintf("host=%s user=%s password=%s dbname=%s port=%s sslmode=disable",
+		dbHost, dbUser, dbPass, dbName, dbPort)
+
+	var err error
+	DB, err = gorm.Open(postgres.Open(dsn), &gorm.Config{})
+
+	if err != nil {
+		log.Fatal("failed to connect to postgress", err)
+	}
+	sqlDb, _ := DB.DB()
+	err = sqlDb.Ping()
+	if err != nil {
+		log.Fatal("postgres not reachable", err)
+	}
+
+	fmt.Println("connected to postgress ✅")
+}
+
+func InitRedis() {
+	redisAddr := getEnvWithFallback("REDIS_ADDR", "localhost:6379")
+
+	Redis = redis.NewClient(&redis.Options{
+		Addr: redisAddr,
 	})
 
-	_,err:=Redis.Ping(Ctx).Result()
-	if err!=nil{
+	_, err := Redis.Ping(Ctx).Result()
+	if err != nil {
 		log.Fatal("Failed to connect to Redis:", err)
 
 	}

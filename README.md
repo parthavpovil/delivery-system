@@ -1,414 +1,206 @@
-# Delivery System
+# Delivery Management System
 
-A comprehensive delivery management system built with Go, featuring real-time order tracking, JWT authentication, and automated status progression. The system provides RESTful APIs for managing users, orders, and real-time status updates with email notifications.
-
-## Table of Contents
-
-- [Features](#features)
-- [Architecture Overview](#architecture-overview)
-- [Project Structure](#project-structure)
-- [Setup Instructions](#setup-instructions)
-- [Running the System](#running-the-system)
-- [API Endpoints](#api-endpoints)
-- [Testing](#testing)
-- [Design Decisions](#design-decisions)
-- [Technologies Used](#technologies-used)
+A Go-based delivery management system with real-time order tracking, JWT authentication, and automated status progression. Features RESTful APIs for managing orders from creation to delivery.
 
 ## Features
 
-- **User Management**: Registration and authentication with JWT tokens
-- **Order Management**: Create, track, and cancel orders
-- **Real-time Status Tracking**: Automatic order status progression with Redis caching
-- **Role-based Access Control**: Customer and Admin roles with different permissions
-- **Email Notifications**: Automated email updates for order status changes
-- **Concurrent Processing**: Thread-safe order handling and status updates
-- **Comprehensive Testing**: Unit, integration, and concurrency tests
-
-## Architecture Overview
-
-The system follows a clean architecture pattern with clear separation of concerns:
-
-```
-┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
-│   HTTP Client   │───▶│   REST API      │───▶│   Business      │
-│   (Postman,    │    │   (Gin Router)  │    │   Logic         │
-│    Frontend)    │    │                 │    │                 │
-└─────────────────┘    └─────────────────┘    └─────────────────┘
-                                │                       │
-                                ▼                       ▼
-┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
-│   Middleware    │    │   Controllers   │    │   Services      │
-│   - Auth        │    │   - User        │    │   - Email       │
-│   - Roles       │    │   - Order       │    │   - Tracking    │
-└─────────────────┘    └─────────────────┘    └─────────────────┘
-                                │                       │
-                                ▼                       ▼
-                       ┌─────────────────┐    ┌─────────────────┐
-                       │   Data Layer    │    │   Cache Layer   │
-                       │   (PostgreSQL)  │    │   (Redis)       │
-                       └─────────────────┘    └─────────────────┘
-```
-
-### Key Components
-
-1. **API Layer**: RESTful endpoints using Gin framework
-2. **Authentication Layer**: JWT-based authentication with middleware
-3. **Business Logic Layer**: Order processing and status management
-4. **Data Layer**: PostgreSQL for persistent data, Redis for caching
-5. **Service Layer**: Background services for email and order tracking
-
-## Project Structure
-
-```
-delivery-system/
-│
-├── cmd/
-│   └── server/           # Application entry point
-│       └── main.go       # Server initialization
-│
-├── internals/
-│   ├── db/               # Database configuration
-│   │   ├── db.go         # PostgreSQL & Redis setup
-│   │   ├── seed.go       # Admin user seeding
-│   │   └── db_test.go    # Database connection tests
-│   │
-│   ├── middleware/       # HTTP middlewares
-│   │   ├── jwt.go        # JWT authentication
-│   │   ├── roles.go      # Role-based access control
-│   │   └── auth_test.go  # Authentication tests
-│   │
-│   ├── models/           # Data models
-│   │   └── models.go     # User and Order models
-│   │
-│   ├── user/             # User management
-│   │   └── handler.go    # Registration & login handlers
-│   │
-│   ├── order/            # Order management
-│   │   ├── handler.go    # Order CRUD operations
-│   │   ├── tracker.go    # Background order tracking
-│   │   └── order_test.go # Order functionality tests
-│   │
-│   ├── service/          # Business services
-│   │   └── emailService.go # Email notification service
-│   │
-│   ├── routes/           # Route configuration
-│   │   └── routes.go     # API route definitions
-│   │
-│   └── tests/            # Integration tests
-│       └── integration_test.go # End-to-end tests
-│
-├── .env                  # Environment configuration
-├── docker-compose.yml    # Database containers
-├── go.mod               # Go module dependencies
-├── go.sum               # Dependency checksums
-├── README.md            # This file
-└── TEST_DOCUMENTATION.md # Detailed test documentation
-```
+- User registration and JWT authentication
+- Real-time order tracking with automatic status progression
+- Role-based access (Customer/Admin)
+- Order cancellation with business rules
+- Email notifications for status updates
+- Redis caching for performance
+- Comprehensive test suite
 
 ## Setup Instructions
 
 ### Prerequisites
+- Go 1.23.4+
+- Docker & Docker Compose
 
-- **Go 1.23.4 or higher**
-- **Docker and Docker Compose**
-- **Git**
+### Installation
 
-### Installation Steps
-
-1. **Clone the repository**
+1. **Clone repository**
    ```bash
    git clone https://github.com/parthavpovil/delivery-system.git
    cd delivery-system
    ```
 
-2. **Install Go dependencies**
+2. **Install dependencies**
    ```bash
    go mod download
    ```
 
-3. **Start the database services**
+3. **Start databases**
    ```bash
    docker-compose up -d
    ```
 
-4. **Verify containers are running**
+4. **Run the application**
    ```bash
-   docker ps
-   ```
-   You should see `delivery_postgres` and `delivery_redis` containers running.
-
-5. **Configure environment variables**
-   
-   The `.env` file is already configured with default values:
-   ```env
-   DB_USER=admin
-   DB_PASS=admin
-   DB_NAME=deliverydb
-   JWT_SECRET=supersecret123
-   
-   SMTP_SERVER=smtp.gmail.com
-   SMTP_PORT=587
-   SMTP_USERNAME=your_email@gmail.com
-   SMTP_PASSWORD=your_app_password
-   FROM_EMAIL=your_email@gmail.com
-   FROM_NAME=Admin
+   go run cmd/server/main.go
    ```
 
-6. **Update email configuration (optional)**
-   
-   For email notifications to work, update the SMTP settings in `.env` with your Gmail credentials:
-   - Use Gmail App Password (not regular password)
-   - Enable 2-factor authentication on Gmail
-   - Generate an App Password from Google Account settings
+The server starts on port 8080 with a seeded admin user (`admin@delivery.com / admin123`).
 
-## Running the System
+## Architecture Overview
 
-### Start the Application
-
-```bash
-go run cmd/server/main.go
+```
+┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
+│   HTTP Client   │───▶│   REST API      │───▶│   Business      │
+│                 │    │   (Gin Router)  │    │   Logic         │
+└─────────────────┘    └─────────────────┘    └─────────────────┘
+                                │                       │
+                                ▼                       ▼
+                       ┌─────────────────┐    ┌─────────────────┐
+                       │   PostgreSQL    │    │     Redis       │
+                       │  (Persistent)   │    │   (Caching)     │
+                       └─────────────────┘    └─────────────────┘
 ```
 
-The server will start on port `8080` and automatically:
-- Initialize database connections
-- Run database migrations
-- Create a default admin user (`admin@delivery.com` / `admin123`)
-- Set up API routes
+### Key Design Decisions
 
-### Verify Installation
+**Clean Architecture**: Separation of handlers, business logic, and data layers
+- `cmd/server/` - Application entry point
+- `internals/routes/` - API route definitions
+- `internals/middleware/` - Authentication and authorization
+- `internals/order/` - Order business logic and tracking
+- `internals/user/` - User management
+- `internals/db/` - Database connections and configuration
 
-Test the health endpoint:
-```bash
-curl http://localhost:8080/ping
-```
+**Technology Choices**:
+- **Gin Framework**: Lightweight HTTP framework with middleware support
+- **GORM**: ORM for PostgreSQL with migrations
+- **JWT**: Stateless authentication for scalability
+- **Redis**: High-performance caching for real-time order status
+- **Goroutines**: Background order tracking and email notifications
 
-Expected response:
-```json
-{
-  "message": "Delivery Management System Running"
-}
-```
+**Concurrency Strategy**: Background goroutines handle order status progression (created → processing → dispatched → in_transit → delivered) with 10-second intervals, ensuring thread-safe database operations.
 
 ## API Endpoints
 
-### Public Endpoints
-
+### Authentication
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| GET | `/ping` | Health check |
 | POST | `/api/register` | User registration |
-| POST | `/api/login` | User login |
+| POST | `/api/login` | User login (returns JWT) |
 
-### Customer Endpoints (Requires Authentication)
-
+### Customer Operations (Requires Authentication)
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| GET | `/api/user/profile` | Get user profile |
 | POST | `/api/user/orders` | Create new order |
 | GET | `/api/user/orders` | Get user's orders |
+| GET | `/api/user/orders/:id` | Get specific order details |
 | GET | `/api/user/orders/:id/status` | Get live order status |
-| PUT | `/api/user/orders/:id/cancel` | Cancel order |
+| PUT | `/api/user/orders/:id/cancel` | Cancel order (if not delivered) |
 
-### Admin Endpoints (Requires Admin Role)
-
+### Admin Operations (Requires Admin Role)
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| GET | `/api/admin/dashboard` | Admin dashboard |
-| GET | `/api/admin/orders` | Get all orders |
+| GET | `/api/admin/orders` | View all orders |
+| GET | `/api/admin/orders/:id` | Get any order details |
 | PUT | `/api/admin/orders/:id/cancel` | Cancel any order |
+| GET | `/api/admin/orders/:id/status` | Get any order status |
 
-### Example API Usage
+### Example Usage
 
-1. **Register a user**
+1. **Register & Login**
    ```bash
+   # Register
    curl -X POST http://localhost:8080/api/register \
      -H "Content-Type: application/json" \
-     -d '{
-       "name": "John Doe",
-       "email": "john@example.com",
-       "password": "password123"
-     }'
-   ```
+     -d '{"name":"John Doe","email":"john@example.com","password":"password123"}'
 
-2. **Login**
-   ```bash
+   # Login  
    curl -X POST http://localhost:8080/api/login \
      -H "Content-Type: application/json" \
-     -d '{
-       "email": "john@example.com",
-       "password": "password123"
-     }'
+     -d '{"email":"john@example.com","password":"password123"}'
    ```
 
-3. **Create an order**
+2. **Create & Track Order**
    ```bash
+   # Create order
    curl -X POST http://localhost:8080/api/user/orders \
      -H "Content-Type: application/json" \
      -H "Authorization: Bearer YOUR_JWT_TOKEN" \
-     -d '{
-       "item": "Pizza Margherita"
-     }'
+     -d '{"item":"Pizza Margherita"}'
+
+   # Check status
+   curl -X GET http://localhost:8080/api/user/orders/1/status \
+     -H "Authorization: Bearer YOUR_JWT_TOKEN"
    ```
 
-## Testing
+## How to Run Tests
 
-The system includes a comprehensive test suite covering authentication, order management, status progression, cancellation, and concurrent handling.
-
-### Running Tests
-
-**Prerequisites**: Ensure Docker containers are running
+### Prerequisites
+Ensure Docker containers are running:
 ```bash
 docker-compose up -d
 ```
 
-**Run all tests**
+### Run Tests
 ```bash
+# All tests
 go test -v ./...
-```
 
-**Run specific test suites**
-```bash
-# Authentication tests
-go test -v ./internals/middleware/
+# Specific test suites
+go test -v ./internals/middleware/  # Authentication tests
+go test -v ./internals/order/       # Order functionality
+go test -v ./internals/tests/       # Integration tests
+go test -v ./internals/db/          # Database tests
 
-# Order functionality tests
-go test -v ./internals/order/
-
-# Integration tests
-go test -v ./internals/tests/
-
-# Database tests
-go test -v ./internals/db/
-```
-
-**Run tests with coverage**
-```bash
+# With coverage
 go test -cover ./...
 ```
 
-**Run tests with race detection**
-```bash
-go test -race -v ./...
-```
-
 ### Test Coverage
+- **Authentication**: JWT validation, token expiration, role-based access
+- **Order Management**: Creation, status progression, cancellation
+- **Concurrency**: Multiple simultaneous operations
+- **Integration**: End-to-end workflows
 
-The test suite includes:
+## System Behavior
 
-- **Authentication Tests**: JWT validation, token expiration, security boundaries
-- **Order Tests**: Creation, status progression, cancellation, concurrent handling
-- **Integration Tests**: End-to-end workflows, API integration
-- **Database Tests**: Connection validation, data persistence
+### Order Lifecycle
+1. **Creation**: Order starts with status "created"
+2. **Auto-progression**: Background service updates status every 10 seconds
+3. **Status flow**: created → processing → dispatched → in_transit → delivered
+4. **Cancellation**: Users can cancel before delivery; tracking stops immediately
+5. **Notifications**: Email updates sent for each status change
 
-For detailed test documentation, see [TEST_DOCUMENTATION.md](TEST_DOCUMENTATION.md).
+### Business Rules
+- Customers can only view/cancel their own orders
+- Admins can manage all orders
+- Orders cannot be cancelled after delivery
+- Cancelled orders stop progressing through status chain
+- Real-time status cached in Redis for performance
 
-## Design Decisions
-
-### Architecture Patterns
-
-1. **Clean Architecture**: Clear separation between handlers, business logic, and data layers
-2. **Dependency Injection**: Services are injected into handlers for better testability
-3. **Repository Pattern**: Data access abstraction through GORM
-4. **Middleware Pattern**: Authentication and authorization as reusable middleware
-
-### Technology Choices
-
-1. **Gin Framework**: Lightweight, fast HTTP framework with good middleware support
-2. **GORM**: ORM with excellent PostgreSQL support and migration capabilities
-3. **Redis**: High-performance caching for real-time order status
-4. **JWT**: Stateless authentication suitable for RESTful APIs
-5. **Docker Compose**: Easy development environment setup
-
-### Data Design
-
-1. **PostgreSQL**: ACID compliance for critical order and user data
-2. **Redis Caching**: Fast access to frequently queried order status
-3. **Soft Deletes**: Data retention with GORM's built-in soft delete
-4. **Foreign Keys**: Data integrity between users and orders
-
-### Security Considerations
-
-1. **Password Hashing**: bcrypt for secure password storage
-2. **JWT Tokens**: Short-lived tokens with secure secret
-3. **Role-based Access**: Customer and Admin role separation
-4. **Input Validation**: Request validation and sanitization
-5. **CORS Ready**: Middleware support for cross-origin requests
-
-### Scalability Decisions
-
-1. **Stateless Design**: No server-side sessions, horizontal scaling ready
-2. **Background Processing**: Goroutines for non-blocking order tracking
-3. **Caching Strategy**: Redis for high-frequency read operations
-4. **Database Indexing**: Optimized queries with proper indexing
-
-### Error Handling
-
-1. **Consistent Error Responses**: Standardized JSON error format
-2. **Graceful Degradation**: System continues operation during partial failures
-3. **Logging**: Comprehensive logging for debugging and monitoring
-4. **Validation**: Input validation at API and database levels
+### Concurrency Features
+- Thread-safe order creation and updates
+- Background goroutines for order tracking
+- Concurrent email notifications
+- Multiple users can create orders simultaneously
 
 ## Technologies Used
+- **Go 1.23.4** - Core language
+- **Gin** - HTTP framework  
+- **GORM** - Database ORM
+- **PostgreSQL** - Primary database
+- **Redis** - Caching layer
+- **JWT** - Authentication
+- **Docker** - Containerization
+- **bcrypt** - Password hashing
 
-### Backend
-- **Go 1.23.4**: Primary programming language
-- **Gin**: HTTP web framework
-- **GORM**: ORM for database operations
-- **JWT**: Authentication tokens
-- **bcrypt**: Password hashing
+## Configuration
 
-### Databases
-- **PostgreSQL**: Primary database
-- **Redis**: Caching and session storage
+Environment variables in `.env`:
+```env
+DB_USER=admin
+DB_PASS=admin  
+DB_NAME=deliverydb
+JWT_SECRET=supersecret123
+REDIS_ADDR=localhost:6379
+# Email configuration optional
+```
 
-### Infrastructure
-- **Docker**: Containerization
-- **Docker Compose**: Local development environment
-
-### Libraries
-- **godotenv**: Environment variable management
-- **gomail**: Email sending functionality
-- **go-redis**: Redis client
-- **golang-jwt**: JWT implementation
-
-### Testing
-- **Go testing**: Built-in testing framework
-- **testify**: Testing assertions and mocks
-- **httptest**: HTTP testing utilities
-
-## Development Workflow
-
-1. **Make changes** to the codebase
-2. **Run tests** to ensure functionality
-   ```bash
-   go test -v ./...
-   ```
-3. **Test manually** using provided API endpoints
-4. **Check logs** for any errors or issues
-5. **Commit changes** with descriptive messages
-
-## Troubleshooting
-
-### Common Issues
-
-1. **Database Connection Failed**
-   - Ensure Docker containers are running: `docker ps`
-   - Check container logs: `docker logs delivery_postgres`
-   - Verify environment variables in `.env`
-
-2. **Tests Failing**
-   - Ensure databases are running before testing
-   - Check for port conflicts (5436 for PostgreSQL, 6379 for Redis)
-   - Verify `.env` file is properly loaded
-
-3. **Email Not Sending**
-   - Verify Gmail App Password in `.env`
-   - Check SMTP configuration
-   - Ensure 2-factor authentication is enabled on Gmail
-
-4. **JWT Token Issues**
-   - Verify JWT_SECRET is set in environment
-   - Check token expiration (24 hours by default)
-   - Ensure proper Authorization header format: `Bearer <token>`
-
-For more detailed information about testing, see [TEST_DOCUMENTATION.md](TEST_DOCUMENTATION.md).
+System uses fallback values if `.env` is not found, making it container-ready.

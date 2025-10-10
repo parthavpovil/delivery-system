@@ -1,7 +1,5 @@
 # Automated Test Suite Documentation
 
-## Overview
-This test suite provides comprehensive coverage of the delivery system's critical functionality as required by the assignment. The tests validate authentication, order creation, status progression, cancellation, and concurrent handling.
 
 ## Test Structure
 
