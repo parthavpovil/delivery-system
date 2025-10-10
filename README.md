@@ -41,7 +41,45 @@ A Go-based delivery management system with real-time order tracking, JWT authent
    go run cmd/server/main.go
    ```
 
-The server starts on port 8080 with a seeded admin user (`admin@delivery.com / admin123`).
+### Containerized Deployment (Recommended)
+
+For complete containerized deployment:
+
+1. **Build and start all services**
+   ```bash
+   docker-compose up -d
+   ```
+
+2. **Check service status**
+   ```bash
+   docker-compose ps
+   ```
+
+3. **View logs**
+   ```bash
+   docker-compose logs -f app
+   ```
+
+4. **Stop services**
+   ```bash
+   docker-compose down
+   ```
+
+The containerized deployment includes:
+- **Application container**: Multi-stage Docker build with Alpine Linux
+- **PostgreSQL container**: Database with persistent volume  
+- **Redis container**: Caching layer with health checks
+- **Automatic migrations**: Database tables created on startup
+- **Admin user seeding**: Default admin user (`admin@delivery.com / admin123`)
+
+### Production Deployment
+
+```bash
+# Use production compose file with environment variables
+docker-compose -f docker-compose.prod.yml up -d
+```
+
+The server starts on port 8080 (or 80 in production) with a seeded admin user (`admin@delivery.com / admin123`).
 
 ## Architecture Overview
 
@@ -133,12 +171,16 @@ The server starts on port 8080 with a seeded admin user (`admin@delivery.com / a
 ## How to Run Tests
 
 ### Prerequisites
-Ensure Docker containers are running:
+Ensure services are running:
 ```bash
+# For local testing
+docker-compose up -d postgres redis
+
+# OR for complete containerized environment  
 docker-compose up -d
 ```
 
-### Run Tests
+### Run Tests Locally
 ```bash
 # All tests
 go test -v ./...
@@ -151,6 +193,33 @@ go test -v ./internals/db/          # Database tests
 
 # With coverage
 go test -cover ./...
+
+# With race detection
+go test -race -v ./...
+```
+
+### Docker-based Testing
+
+For testing in isolated environments:
+```bash
+# Build test image with Go tools
+docker build --target builder -t delivery-test .
+
+# Run tests in container
+docker run --rm \
+  --network delivery-system_default \
+  -e DB_HOST=delivery_postgres \
+  -e DB_PORT=5432 \
+  -e REDIS_ADDR=delivery_redis:6379 \
+  delivery-test go test -v ./...
+
+# Run specific test suite
+docker run --rm \
+  --network delivery-system_default \
+  -e DB_HOST=delivery_postgres \
+  -e DB_PORT=5432 \
+  -e REDIS_ADDR=delivery_redis:6379 \
+  delivery-test go test -v ./internals/middleware/
 ```
 
 ### Test Coverage
@@ -190,6 +259,25 @@ go test -cover ./...
 - **JWT** - Authentication
 - **Docker** - Containerization
 - **bcrypt** - Password hashing
+
+## Container Architecture
+
+### Dockerfile Features
+- **Multi-stage build**: Reduces final image size (~15MB)
+- **Alpine Linux base**: Minimal attack surface
+- **Non-root execution**: Enhanced security
+- **Static binary**: No external dependencies
+
+### Docker Compose Services
+- **app**: Application container with health checks
+- **postgres**: PostgreSQL with persistent volumes
+- **redis**: Redis caching with health monitoring
+
+### Container Files
+- `Dockerfile` - Multi-stage production build
+- `docker-compose.yml` - Development/testing environment
+- `docker-compose.prod.yml` - Production deployment
+- `.dockerignore` - Optimized build context
 
 ## Configuration
 

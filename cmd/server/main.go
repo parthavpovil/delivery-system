@@ -19,9 +19,12 @@ func main() {
 
 	db.InitPostgres()
 	db.InitRedis()
-	db.SeedAdmin()
 
+	// Run migrations first
 	db.DB.AutoMigrate(&models.User{}, &models.Order{})
+	
+	// Then seed admin user
+	db.SeedAdmin()
 
 	r := routes.SetupRouter()
 

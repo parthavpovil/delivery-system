@@ -1,0 +1,70 @@
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:13
+    container_name: delivery_postgres_prod
+    environment:
+      POSTGRES_USER: ${DB_USER:-admin}
+      POSTGRES_PASSWORD: ${DB_PASS:-admin}
+      POSTGRES_DB: ${DB_NAME:-deliverydb}
+    volumes:
+      - postgres_data_prod:/var/lib/postgresql/data
+    networks:
+      - delivery_network
+    restart: always
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-admin} -d ${DB_NAME:-deliverydb}"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  redis:
+    image: redis:7-alpine
+    container_name: delivery_redis_prod
+    networks:
+      - delivery_network
+    restart: always
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: delivery_app_prod
+    environment:
+      - DB_HOST=postgres
+      - DB_USER=${DB_USER:-admin}
+      - DB_PASS=${DB_PASS:-admin}
+      - DB_NAME=${DB_NAME:-deliverydb}
+      - DB_PORT=5432
+      - REDIS_ADDR=redis:6379
+      - JWT_SECRET=${JWT_SECRET:-supersecret123}
+      - SMTP_SERVER=${SMTP_SERVER:-smtp.gmail.com}
+      - SMTP_PORT=${SMTP_PORT:-587}
+      - SMTP_USERNAME=${SMTP_USERNAME}
+      - SMTP_PASSWORD=${SMTP_PASSWORD}
+      - FROM_EMAIL=${FROM_EMAIL}
+      - FROM_NAME=${FROM_NAME:-Admin}
+      - PORT=8080
+    ports:
+      - "80:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - delivery_network
+    restart: always
+
+volumes:
+  postgres_data_prod:
+
+networks:
+  delivery_network:
+    driver: bridge

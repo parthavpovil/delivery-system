@@ -1,7 +1,8 @@
 version: "3.9"
+
 services:
   postgres:
-    image: postgres:latest
+    image: postgres:13
     container_name: delivery_postgres
     environment:
       POSTGRES_USER: admin
@@ -11,12 +12,51 @@ services:
       - "5436:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U admin -d deliverydb"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
 
   redis:
-    image: redis:latest
+    image: redis:7-alpine
     container_name: delivery_redis
     ports:
       - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: delivery_app
+    environment:
+      - DB_HOST=postgres
+      - DB_USER=admin
+      - DB_PASS=admin
+      - DB_NAME=deliverydb
+      - DB_PORT=5432
+      - REDIS_ADDR=redis:6379
+      - JWT_SECRET=supersecret123
+      - SMTP_SERVER=smtp.gmail.com
+      - SMTP_PORT=587
+      - SMTP_USERNAME=parthavpovil1@gmail.com
+      - SMTP_PASSWORD=uskingxxdidgyxpq
+      - FROM_EMAIL=parthavpovil1@gmail.com
+      - FROM_NAME=Admin
+      - PORT=8080
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
 
 volumes:
   postgres_data:
