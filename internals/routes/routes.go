@@ -54,6 +54,7 @@ func SetupRouter() *gin.Engine {
 				})
 			})
 			userGroup.POST("/orders", order.CreateOrder)
+			userGroup.GET("/orders/:id", order.FetchAOrder)
 			userGroup.GET("/orders", order.FetchOrder)
 			userGroup.PUT("/orders/:id/cancel", order.CancelOrder)
 			userGroup.GET("/orders/:id/status", order.GetLiveStatus)
@@ -69,7 +70,9 @@ func SetupRouter() *gin.Engine {
 				})
 			})
 			adminGroup.GET("/orders", order.FetchOrder)
+			adminGroup.GET("/orders/:id", order.FetchAOrder)
 			adminGroup.PUT("/orders/:id/cancel", order.CancelOrder)
+			adminGroup.GET("/orders/:id/status", order.GetLiveStatus)
 
 			///
 
